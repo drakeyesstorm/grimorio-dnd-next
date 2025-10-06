@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { getAffinitySystem } from '@/lib/affinitySystem';
 
 // Hook personalizado para gerenciar o estado do jogo Grimório D&D
 export const useGameState = () => {

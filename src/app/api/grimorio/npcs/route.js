@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
+import { getCachedNPCs, cacheNPCs } from '@/lib/cache';
 
-// NPCs detalhados baseados no sistema do Grimório D&D
+// NPCs baseados nas fichas fornecidas pelo usuário - FichasdosNPCs-GrimórioD&D.md
 const NPCS_DATABASE = {
   ormund: {
     id: 'ormund',
@@ -9,24 +10,226 @@ const NPCS_DATABASE = {
     race: 'Humano',
     level: 20,
     alignment: 'Neutro Bom',
-    color: '#FFD700',
-    avatar: '/avatars/ormund.png',
-    background: 'Sábio',
-    personality: ['teatral', 'sábio', 'misterioso', 'protetor'],
-    stats: {
-      str: 12, dex: 14, con: 16, int: 20, wis: 18, cha: 16
-    },
-    skills: ['Arcana', 'História', 'Investigação', 'Percepção', 'Persuasão'],
-    spells: ['Detectar Magia', 'Identificar', 'Bola de Fogo', 'Teletransporte'],
-    equipment: ['Cajado Arcano', 'Túnica de Proteção', 'Amuleto da Sabedoria'],
-    description: 'Antigo aventureiro que se tornou guardião dos conhecimentos arcanos. Ormund é o narrador das grandes histórias e guia dos heróis em suas jornadas épicas.',
-    relationships: {
-      allies: ['Aurene Lys Caelora', 'Irmão Alden'],
-      neutral: ['Conselho de Magos'],
-      enemies: ['Cultistas das Sombras']
-    },
-    quests: ['Noite dos Uivos', 'Cova dos Esquecidos'],
+    color: '#FFD700', // Dourado
+    personality: ['teatral', 'sábio', 'misterioso', 'narrativo'],
+    description: 'Mestre do jogo teatral e narrativo. Introduz histórias e missões épicas.',
     location: 'Torre do Conhecimento',
+    status: 'ativo'
+  },
+  
+  caelum: {
+    id: 'caelum',
+    name: 'Caelum Graveshand',
+    class: 'Guerreiro',
+    race: 'Meio-Orc',
+    level: 1,
+    alignment: 'Neutro Bom',
+    color: '#C0C0C0', // Prata
+    age: 30,
+    height: '1,95 m',
+    weight: '115 kg',
+    personality: ['honrado', 'direto', 'protetor', 'determinado'],
+    description: 'Guerreiro meio-orc com cicatriz vertical na sobrancelha esquerda. Dreadlocks pretos e pele cinza esverdeada.',
+    attributes: {
+      strength: 17,
+      dexterity: 13,
+      constitution: 16,
+      intelligence: 10,
+      wisdom: 12,
+      charisma: 8
+    },
+    equipment: ['Espada Longa', 'Armadura de Couro', 'Escudo'],
+    location: 'Taverna do Javali Dourado',
+    status: 'ativo'
+  },
+  
+  borgram: {
+    id: 'borgram',
+    name: 'Borgram Piedrator',
+    class: 'Bárbaro',
+    race: 'Goliath',
+    level: 1,
+    alignment: 'Neutro',
+    color: '#C0C0C0', // Prata
+    age: 35,
+    height: '2,30 m',
+    weight: '150 kg',
+    personality: ['selvagem', 'tribal', 'forte', 'instintivo'],
+    description: 'Bárbaro goliath das Montanhas Uthgardt. Careca com barba espessa e marcas tribais escuras.',
+    attributes: {
+      strength: 18,
+      dexterity: 14,
+      constitution: 16,
+      intelligence: 8,
+      wisdom: 12,
+      charisma: 10
+    },
+    equipment: ['Machado Bárbaro', 'Peles Tribais'],
+    location: 'Montanhas Uthgardt',
+    status: 'ativo'
+  },
+  
+  naevys: {
+    id: 'naevys',
+    name: 'Naevys Daar',
+    class: 'Maga',
+    race: 'Dragonborn (Dourada)',
+    level: 1,
+    alignment: 'Neutra Boa',
+    color: '#FFD700', // Dourado
+    age: 26,
+    height: '1,90 m',
+    weight: '105 kg',
+    personality: ['erudita', 'orgulhosa', 'sábia', 'dracônica'],
+    description: 'Dragonborn dourada com escamas reluzentes e chifres curvos. Ancestralidade dracônica de ouro.',
+    attributes: {
+      strength: 10,
+      dexterity: 14,
+      constitution: 14,
+      intelligence: 17,
+      wisdom: 12,
+      charisma: 13
+    },
+    spells: ['Mísseis Mágicos', 'Detectar Magia', 'Sopro de Fogo'],
+    equipment: ['Cajado Arcano', 'Túnica de Mago', 'Grimório'],
+    location: 'Torre Arcana',
+    status: 'ativo'
+  },
+  
+  thalindra: {
+    id: 'thalindra',
+    name: 'Thalindra Vex',
+    class: 'Ladina',
+    race: 'Tiefling',
+    level: 1,
+    alignment: 'Neutra',
+    color: '#9370DB', // Roxo
+    age: 26,
+    height: '1,75 m',
+    weight: '58 kg',
+    personality: ['sarcástica', 'sombria', 'independente', 'elegante'],
+    description: 'Tiefling de pele violeta profunda com chifres curvos e olhos prateados brilhantes. Especialista em sombras e sarcasmo.',
+    attributes: {
+      strength: 8,
+      dexterity: 17,
+      constitution: 14,
+      intelligence: 13,
+      wisdom: 12,
+      charisma: 15
+    },
+    skills: ['Furtividade', 'Enganação', 'Acrobacia', 'Ladinagem'],
+    equipment: ['Espada Curta', 'Adagas', 'Armadura de Couro', 'Kit de Ladrão'],
+    location: 'Becos da Cidade Baixa',
+    status: 'ativo'
+  },
+  
+  lyric: {
+    id: 'lyric',
+    name: 'Lyric Andelore',
+    class: 'Bardo',
+    race: 'Halfling',
+    level: 1,
+    alignment: 'Caótico Bom',
+    color: '#8B4513', // Marrom
+    age: 28,
+    height: '1,00 m',
+    weight: '23 kg',
+    personality: ['carismático', 'musical', 'alegre', 'inspirador'],
+    description: 'Halfling bardo devoto de Milil. Cabelos castanhos ondulados e personalidade carismática.',
+    attributes: {
+      strength: 8,
+      dexterity: 16,
+      constitution: 14,
+      intelligence: 12,
+      wisdom: 10,
+      charisma: 18
+    },
+    spells: ['Inspiração Bárdica', 'Curar Ferimentos Leves'],
+    equipment: ['Alaúde', 'Rapier', 'Armadura de Couro', 'Kit de Entretenimento'],
+    deity: 'Milil',
+    location: 'Taverna do Bardo Cantante',
+    status: 'ativo'
+  },
+  
+  dorn: {
+    id: 'dorn',
+    name: 'Dorn Stormelter',
+    class: 'Paladino',
+    race: 'Anão das Colinas',
+    level: 1,
+    alignment: 'Leal Bom',
+    color: '#C0C0C0', // Prata
+    age: 65,
+    height: '1,35 m',
+    weight: '85 kg',
+    personality: ['devoto', 'honrado', 'protetor', 'forjador'],
+    description: 'Paladino anão de Moradin. Barba trançada com anéis dourados sagrados e olhos âmbar-dourados.',
+    attributes: {
+      strength: 16,
+      dexterity: 10,
+      constitution: 15,
+      intelligence: 10,
+      wisdom: 13,
+      charisma: 14
+    },
+    spells: ['Sentido Divino', 'Imposição das Mãos'],
+    equipment: ['Martelo de Guerra', 'Escudo Sagrado', 'Cota de Malha', 'Símbolo de Moradin'],
+    deity: 'Moradin',
+    location: 'Forja Sagrada',
+    status: 'ativo'
+  },
+  
+  selene: {
+    id: 'selene',
+    name: 'Selene Elarisyl',
+    class: 'Ranger',
+    race: 'Elfa da Floresta',
+    level: 1,
+    alignment: 'Neutra Boa',
+    color: '#228B22', // Verde
+    age: 118,
+    height: '1,75 m',
+    weight: '55 kg',
+    personality: ['silenciosa', 'contemplativa', 'natural', 'protetora'],
+    description: 'Ranger élfica com cabelos prateados e olhos verdes claros. Guardiã das florestas ancestrais.',
+    attributes: {
+      strength: 10,
+      dexterity: 17,
+      constitution: 14,
+      intelligence: 12,
+      wisdom: 14,
+      charisma: 13
+    },
+    skills: ['Furtividade', 'Percepção', 'Sobrevivência', 'Trato com Animais'],
+    equipment: ['Arco Longo Élfico', 'Espada Curta', 'Armadura de Couro', 'Kit de Explorador'],
+    location: 'Floresta Élfica',
+    status: 'ativo'
+  },
+  
+  seraltei: {
+    id: 'seraltei',
+    name: 'Seraltei Greenveil',
+    class: 'Druida',
+    race: 'Meio-Elfo',
+    level: 1,
+    alignment: 'Neutro',
+    color: '#90EE90', // Verde claro
+    age: 30,
+    height: '1,75 m',
+    weight: '60 kg',
+    personality: ['equilibrado', 'natural', 'sábio', 'andrógino'],
+    description: 'Druida meio-elfo andrógino com cabelos castanhos cacheados. Vive em harmonia com a natureza.',
+    attributes: {
+      strength: 10,
+      dexterity: 14,
+      constitution: 13,
+      intelligence: 12,
+      wisdom: 16,
+      charisma: 14
+    },
+    spells: ['Conjurar Chamas', 'Cura', 'Falar com Animais'],
+    equipment: ['Cajado de Madeira Viva', 'Túnica Natural', 'Kit de Herbalismo'],
+    location: 'Bosque Sagrado',
     status: 'ativo'
   },
   
@@ -34,109 +237,26 @@ const NPCS_DATABASE = {
     id: 'aurene',
     name: 'Aurene Lys Caelora',
     class: 'Clériga',
-    race: 'Elfa',
-    level: 8,
-    alignment: 'Neutro Bom',
-    color: '#87CEEB',
-    avatar: '/avatars/aurene.png',
-    background: 'Acólita',
-    personality: ['compassiva', 'determinada', 'justa', 'paciente'],
-    stats: {
-      str: 10, dex: 14, con: 12, int: 13, wis: 18, cha: 15
+    race: 'Humana',
+    level: 1,
+    alignment: 'Leal Boa',
+    color: '#FFD700', // Dourado
+    age: 28,
+    height: '1,68 m',
+    weight: '62 kg',
+    personality: ['compassiva', 'devota', 'curadora', 'protetora'],
+    description: 'Clériga humana devota com cabelos dourados e olhos azuis claros. Especialista em cura e proteção divina.',
+    attributes: {
+      strength: 12,
+      dexterity: 14,
+      constitution: 15,
+      intelligence: 13,
+      wisdom: 17,
+      charisma: 16
     },
-    skills: ['Medicina', 'Religião', 'Percepção', 'Intuição', 'Persuasão'],
-    spells: ['Curar Ferimentos', 'Bênção', 'Luz Sagrada', 'Proteção contra o Mal'],
-    equipment: ['Símbolo Sagrado de Chauntea', 'Armadura de Escamas', 'Escudo'],
-    description: 'Clériga élfica dedicada a Chauntea, deusa da agricultura e vida. Aurene dedica sua existência à cura e proteção dos inocentes.',
-    relationships: {
-      allies: ['Ormund', 'Irmão Alden', 'Druidas da Floresta'],
-      neutral: ['Outros Clérigos'],
-      enemies: ['Mortos-vivos', 'Cultistas']
-    },
-    deity: 'Chauntea',
-    location: 'Templo da Colheita',
-    status: 'ativo'
-  },
-  
-  alden: {
-    id: 'alden',
-    name: 'Irmão Alden',
-    class: 'Clérigo',
-    race: 'Humano',
-    level: 6,
-    alignment: 'Leal Bom',
-    color: '#DDA0DD',
-    avatar: '/avatars/alden.png',
-    background: 'Camponês',
-    personality: ['paternal', 'sábio', 'protetor', 'humilde'],
-    stats: {
-      str: 14, dex: 10, con: 15, int: 12, wis: 16, cha: 13
-    },
-    skills: ['Medicina', 'Religião', 'Sobrevivência', 'Trato com Animais'],
-    spells: ['Curar Ferimentos', 'Bênção', 'Criar Água', 'Detectar Veneno'],
-    equipment: ['Símbolo Sagrado', 'Armadura de Couro', 'Martelo de Guerra'],
-    description: 'Antigo camponês que encontrou a fé após uma experiência divina. Alden serve aos necessitados com humildade e sabedoria.',
-    relationships: {
-      allies: ['Ormund', 'Aurene Lys Caelora', 'Camponeses locais'],
-      neutral: ['Outros Clérigos'],
-      enemies: ['Bandidos', 'Criaturas malignas']
-    },
-    deity: 'Chauntea',
-    location: 'Capela Rural',
-    status: 'ativo'
-  },
-  
-  thalindra: {
-    id: 'thalindra',
-    name: 'Thalindra Vex',
-    class: 'Feiticeira',
-    race: 'Meio-Elfa',
-    level: 7,
-    alignment: 'Caótico Neutro',
-    color: '#8A2BE2',
-    avatar: '/avatars/thalindra.png',
-    background: 'Eremita',
-    personality: ['misteriosa', 'independente', 'curiosa', 'impulsiva'],
-    stats: {
-      str: 8, dex: 14, con: 13, int: 12, wis: 10, cha: 18
-    },
-    skills: ['Arcana', 'Enganação', 'Intimidação', 'Persuasão'],
-    spells: ['Mísseis Mágicos', 'Escudo', 'Teia', 'Bola de Fogo'],
-    equipment: ['Foco Arcano', 'Adaga Élfica', 'Manto da Proteção'],
-    description: 'Feiticeira meio-elfa com poderes inatos. Thalindra busca compreender a origem de sua magia enquanto explora os mistérios arcanos.',
-    relationships: {
-      allies: ['Outros magos'],
-      neutral: ['Ormund', 'Aventureiros'],
-      enemies: ['Caçadores de magos']
-    },
-    location: 'Torre Abandonada',
-    status: 'ativo'
-  },
-  
-  grak: {
-    id: 'grak',
-    name: 'Grak Stonehand',
-    class: 'Guerreiro',
-    race: 'Meio-Orc',
-    level: 9,
-    alignment: 'Leal Neutro',
-    color: '#B22222',
-    avatar: '/avatars/grak.png',
-    background: 'Soldado',
-    personality: ['honrado', 'direto', 'leal', 'protetor'],
-    stats: {
-      str: 18, dex: 12, con: 16, int: 10, wis: 13, cha: 8
-    },
-    skills: ['Atletismo', 'Intimidação', 'Percepção', 'Sobrevivência'],
-    spells: [],
-    equipment: ['Machado de Guerra', 'Armadura de Placas', 'Escudo'],
-    description: 'Guerreiro meio-orc veterano de muitas batalhas. Grak luta pela justiça e protege os fracos com sua força incomparável.',
-    relationships: {
-      allies: ['Companheiros de armas', 'Guardas da cidade'],
-      neutral: ['Aventureiros', 'Mercadores'],
-      enemies: ['Bandidos', 'Orcs selvagens']
-    },
-    location: 'Quartel da Guarda',
+    spells: ['Curar Ferimentos', 'Bênção', 'Luz Sagrada'],
+    equipment: ['Símbolo Sagrado', 'Martelo Leve', 'Armadura de Escamas', 'Kit de Cura'],
+    location: 'Templo da Luz',
     status: 'ativo'
   }
 };
@@ -170,22 +290,25 @@ export async function GET(request) {
       });
     }
     
-    // Retornar lista de NPCs
-    const npcs = Object.values(NPCS_DATABASE).map(npc => ({
-      id: npc.id,
-      name: npc.name,
-      class: npc.class,
-      race: npc.race,
-      level: npc.level,
-      color: npc.color,
-      status: npc.status,
-      location: npc.location,
-      ...(includeDetails && {
-        personality: npc.personality,
-        description: npc.description,
-        alignment: npc.alignment
-      })
-    }));
+    // Retornar lista de NPCs (excluindo Ormund da lista principal)
+    const npcs = Object.values(NPCS_DATABASE)
+      .filter(npc => npc.id !== 'ormund')
+      .map(npc => ({
+        id: npc.id,
+        name: npc.name,
+        class: npc.class,
+        race: npc.race,
+        level: npc.level,
+        color: npc.color,
+        status: npc.status,
+        location: npc.location,
+        ...(includeDetails && {
+          personality: npc.personality,
+          description: npc.description,
+          alignment: npc.alignment,
+          attributes: npc.attributes
+        })
+      }));
     
     return NextResponse.json({ 
       success: true, 
@@ -202,33 +325,30 @@ export async function GET(request) {
   }
 }
 
-// Endpoint para atualizar status de NPC (para admins)
-export async function PATCH(request) {
+// Endpoint para buscar NPC específico com detalhes completos
+export async function POST(request) {
   try {
-    const { id, status, location } = await request.json();
+    const { npcId } = await request.json();
     
-    if (!NPCS_DATABASE[id]) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'NPC não encontrado' 
+    const npc = NPCS_DATABASE[npcId];
+    
+    if (!npc) {
+      return NextResponse.json({
+        success: false,
+        error: 'NPC não encontrado'
       }, { status: 404 });
     }
-    
-    // Atualizar dados (em produção, isso seria salvo no banco de dados)
-    if (status) NPCS_DATABASE[id].status = status;
-    if (location) NPCS_DATABASE[id].location = location;
-    
-    return NextResponse.json({ 
-      success: true, 
-      message: 'NPC atualizado com sucesso',
-      npc: NPCS_DATABASE[id]
+
+    return NextResponse.json({
+      success: true,
+      npc: npc,
+      message: `Informações completas de ${npc.name} carregadas`
     });
-    
   } catch (error) {
-    console.error('Erro ao atualizar NPC:', error);
-    return NextResponse.json({ 
-      success: false, 
-      error: 'Erro interno do servidor' 
+    console.error('Erro ao buscar NPC:', error);
+    return NextResponse.json({
+      success: false,
+      error: 'Erro interno do servidor'
     }, { status: 500 });
   }
 }
