@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -10,6 +11,7 @@ export const useGameState = () => {
   const [currentCharacter, setCurrentCharacter] = useState(null);
   const [messages, setMessages] = useState([]);
   const [npcs, setNpcs] = useState([]);
+  const [characters, setCharacters] = useState([]); // Adicionado estado para lista de personagens
   const [sessions, setSessions] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -43,45 +45,66 @@ export const useGameState = () => {
     }
   }, [API_BASE_URL]);
 
+  // Funções para buscar dados das APIs
+  const fetchNpcs = useCallback(async () => {
+    try {
+      const npcsData = await apiRequest('/npcs');
+      if (npcsData.success) {
+        setNpcs(npcsData.npcs);
+      }
+    } catch (err) {
+      setError('Erro ao carregar NPCs: ' + err.message);
+    }
+  }, [apiRequest]);
+
+  const fetchCharacters = useCallback(async () => {
+    try {
+      const charactersData = await apiRequest('/characters');
+      if (charactersData.success) {
+        setCharacters(charactersData.characters); // Atualiza a lista de personagens
+        // Define o primeiro personagem como currentCharacter se não houver um
+        if (!currentCharacter && charactersData.characters.length > 0) {
+          const charDetails = await apiRequest(`/characters?id=${charactersData.characters[0].id}&include_inventory=true&include_spells=true`);
+          if (charDetails.success) {
+            setCurrentCharacter(charDetails.character);
+          }
+        }
+      }
+    } catch (err) {
+      setError('Erro ao carregar personagens: ' + err.message);
+    }
+  }, [apiRequest, currentCharacter]);
+
+  const fetchSessions = useCallback(async () => {
+    try {
+      const sessionsData = await apiRequest('/sessions');
+      if (sessionsData.success) {
+        setSessions(sessionsData.sessions);
+        // Define a primeira sessão como currentSession se não houver uma
+        if (!currentSession && sessionsData.sessions.length > 0) {
+          setCurrentSession(sessionsData.sessions[0]);
+        }
+      }
+    } catch (err) {
+      setError('Erro ao carregar sessões: ' + err.message);
+    }
+  }, [apiRequest, currentSession]);
+
   // Carregar dados iniciais
   useEffect(() => {
     const initializeGame = async () => {
-      try {
-        setIsLoading(true);
-        
-        // Carregar NPCs
-        const npcsData = await apiRequest('/npcs');
-        if (npcsData.success) {
-          setNpcs(npcsData.npcs);
-        }
-
-        // Carregar sessões
-        const sessionsData = await apiRequest('/sessions');
-        if (sessionsData.success) {
-          setSessions(sessionsData.sessions);
-        }
-
-        // Carregar personagem padrão (simulado)
-        const charactersData = await apiRequest('/characters');
-        if (charactersData.success && charactersData.characters.length > 0) {
-          const characterDetails = await apiRequest(`/characters?id=${charactersData.characters[0].id}&include_inventory=true&include_spells=true`);
-          if (characterDetails.success) {
-            setCurrentCharacter(characterDetails.character);
-          }
-        }
-
-        // Adicionar mensagem inicial de Ormund
-        addOrmundIntroduction();
-
-      } catch (error) {
-        setError('Erro ao carregar dados do jogo: ' + error.message);
-      } finally {
-        setIsLoading(false);
-      }
+      setIsLoading(true);
+      await Promise.all([
+        fetchNpcs(),
+        fetchCharacters(),
+        fetchSessions()
+      ]);
+      addOrmundIntroduction();
+      setIsLoading(false);
     };
 
     initializeGame();
-  }, [apiRequest]);
+  }, [fetchNpcs, fetchCharacters, fetchSessions]);
 
   // Adicionar mensagem inicial de Ormund
   const addOrmundIntroduction = useCallback(() => {
@@ -97,7 +120,7 @@ export const useGameState = () => {
   }, []);
 
   // Enviar mensagem para o chat
-  const sendMessage = useCallback(async (messageText, targetCharacter = 'ormund') => {
+  const sendMessage = useCallback(async (messageText, targetNpcId = 'ormund', characterId, sessionId) => {
     if (!messageText.trim() || isLoading) return;
 
     const userMessage = {
@@ -116,8 +139,9 @@ export const useGameState = () => {
         method: 'POST',
         body: JSON.stringify({
           message: messageText,
-          character: targetCharacter,
-          session_id: currentSession?.id || 'default_session',
+          npcId: targetNpcId,
+          characterId: characterId || currentCharacter?.id || 'default_character',
+          sessionId: sessionId || currentSession?.id || 'default_session',
           history: messages.slice(-10).map(msg => ({
             role: msg.sender === 'user' ? 'user' : 'assistant',
             content: msg.text
@@ -128,10 +152,10 @@ export const useGameState = () => {
       if (response.success) {
         const aiMessage = {
           id: Date.now() + 1,
-          text: response.response,
-          sender: targetCharacter,
-          character: targetCharacter,
-          color: npcs.find(npc => npc.id === targetCharacter)?.color || '#FFD700',
+          text: response.response.response,
+          sender: targetNpcId,
+          character: targetNpcId,
+          color: npcs.find(npc => npc.id === targetNpcId)?.color || '#FFD700',
           timestamp: new Date().toLocaleTimeString()
         };
         setMessages(prev => [...prev, aiMessage]);
@@ -151,19 +175,21 @@ export const useGameState = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [apiRequest, currentSession, messages, npcs, isLoading]);
+  }, [apiRequest, currentSession, currentCharacter, messages, npcs, isLoading]);
 
   // Rolar dados
-  const rollDice = useCallback(async (diceType, expression = null, reason = 'rolagem manual') => {
+  const rollDice = useCallback(async (diceExpression, reason = 'rolagem manual', characterId, sessionId) => {
     try {
       setIsLoading(true);
       
-      const endpoint = expression ? '/dice/expression' : `/dice/${diceType}`;
-      const body = expression 
-        ? { expression, reason, character_id: currentCharacter?.id, session_id: currentSession?.id }
-        : { reason, character_id: currentCharacter?.id, session_id: currentSession?.id };
+      const body = {
+        expression: diceExpression,
+        reason,
+        character_id: characterId || currentCharacter?.id,
+        session_id: sessionId || currentSession?.id
+      };
 
-      const response = await apiRequest(endpoint, {
+      const response = await apiRequest('/dice/expression', {
         method: 'POST',
         body: JSON.stringify(body),
       });
@@ -171,7 +197,7 @@ export const useGameState = () => {
       if (response.success) {
         const rollMessage = {
           id: Date.now(),
-          text: `🎲 ${expression || `d${diceType}`}: ${response.roll}${response.critical ? ` (${response.critical === 'critical_success' ? 'CRÍTICO!' : 'Falha Crítica!'})` : ''}`,
+          text: `🎲 ${diceExpression}: ${response.roll}${response.critical ? ` (${response.critical === 'critical_success' ? 'CRÍTICO!' : 'Falha Crítica!'})` : ''}`,
           sender: 'system',
           color: response.critical === 'critical_success' ? '#00FF00' : response.critical === 'critical_failure' ? '#FF0000' : '#C0C0C0',
           timestamp: new Date().toLocaleTimeString(),
@@ -197,60 +223,12 @@ export const useGameState = () => {
     }
   }, [apiRequest, currentCharacter, currentSession]);
 
-  // Interagir com NPC
-  const interactWithNPC = useCallback(async (npc) => {
-    if (isLoading) return;
-
-    try {
-      setIsLoading(true);
-      
-      const response = await apiRequest('/chat', {
-        method: 'POST',
-        body: JSON.stringify({
-          message: `Olá ${npc.name}`,
-          character: npc.id,
-          session_id: currentSession?.id || 'default_session',
-          history: messages.slice(-10).map(msg => ({
-            role: msg.sender === 'user' ? 'user' : 'assistant',
-            content: msg.text
-          }))
-        }),
-      });
-
-      if (response.success) {
-        const npcMessage = {
-          id: Date.now(),
-          text: response.response,
-          sender: 'npc',
-          character: npc.id,
-          color: npc.color,
-          timestamp: new Date().toLocaleTimeString()
-        };
-        setMessages(prev => [...prev, npcMessage]);
-      } else {
-        throw new Error(response.error);
-      }
-    } catch (error) {
-      setError('Erro ao interagir com NPC: ' + error.message);
-      const errorMessage = {
-        id: Date.now(),
-        text: `Erro ao interagir com ${npc.name}: ${error.message}`,
-        sender: 'system',
-        color: '#FF0000',
-        timestamp: new Date().toLocaleTimeString()
-      };
-      setMessages(prev => [...prev, errorMessage]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [apiRequest, currentSession, messages, isLoading]);
-
   // Carregar sessão
-  const loadSession = useCallback(async (session) => {
+  const loadSession = useCallback(async (sessionId) => {
     try {
       setIsLoading(true);
       
-      const response = await apiRequest(`/sessions?id=${session.id}`);
+      const response = await apiRequest(`/sessions?id=${sessionId}`);
       if (response.success) {
         setCurrentSession(response.session);
         // Aqui você poderia carregar as mensagens da sessão se estivessem armazenadas
@@ -348,6 +326,7 @@ export const useGameState = () => {
     currentCharacter,
     messages,
     npcs,
+    characters, // Retorna a lista de personagens
     sessions,
     isLoading,
     error,
@@ -355,11 +334,13 @@ export const useGameState = () => {
     // Ações
     sendMessage,
     rollDice,
-    interactWithNPC,
     loadSession,
     createSession,
     useItem,
     clearError,
+    fetchNpcs, // Retorna as funções de fetch
+    fetchCharacters,
+    fetchSessions,
 
     // Setters para casos especiais
     setCurrentCharacter,
@@ -367,3 +348,4 @@ export const useGameState = () => {
     setSessions
   };
 };
+

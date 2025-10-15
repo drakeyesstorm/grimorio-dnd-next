@@ -5,7 +5,7 @@ class AIService {
   constructor() {
     this.openaiApiKey = process.env.OPENAI_API_KEY;
     this.geminiApiKey = process.env.GEMINI_API_KEY;
-    this.preferredModel = process.env.AI_MODEL || 'openai'; // 'openai' ou 'gemini'
+    this.preferredModel = process.env.NEXT_PUBLIC_AI_MODEL || 'gemini'; // 'openai' ou 'gemini'
     this.maxTokens = 500;
     this.temperature = 0.8; // Mais criativo para RPG
   }
@@ -56,7 +56,7 @@ class AIService {
     } else {
       // Se todas as tentativas falharem, usar respostas mock como fallback
       console.warn('Todas as APIs de IA falharam ou não estão configuradas, usando respostas mock:', error);
-      return this.getMockResponse(message, character);
+      return this.getMockResponse(message, character.name.toLowerCase());
     }
   }
 
@@ -68,7 +68,7 @@ class AIService {
 
     const messages = [
       { role: 'system', content: systemPrompt },
-      ...history.slice(-10), // Últimas 10 mensagens para contexto
+      ...history.slice(-10).map(msg => ({ role: msg.sender === 'user' ? 'user' : 'assistant', content: msg.text })),
       { role: 'user', content: message }
     ];
 
@@ -115,11 +115,12 @@ class AIService {
     }
 
     // Construir contexto para Gemini
-    const contextMessages = history.slice(-10).map(msg => 
-      `${msg.role === 'user' ? 'Jogador' : 'Assistente'}: ${msg.content}`
-    ).join('\n');
+    const contextMessages = history.slice(-10).map(msg => {
+      if (msg.sender === 'user') return `Jogador: ${msg.text}`;
+      return `${msg.character}: ${msg.text}`;
+    }).join('\n');
 
-    const fullPrompt = `${systemPrompt}\n\nCONTEXTO DA CONVERSA:\n${contextMessages}\n\nMENSAGEM ATUAL DO JOGADOR: ${message}\n\nResponda como ${character}:`;
+    const fullPrompt = `${systemPrompt}\n\nCONTEXTO DA CONVERSA:\n${contextMessages}\n\nMENSAGEM ATUAL DO JOGADOR: ${message}\n\nResponda como ${character.name}:`;
 
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${this.geminiApiKey}`, {
       method: 'POST',
@@ -176,7 +177,7 @@ class AIService {
     const prompt = `Baseado nas seguintes mensagens de uma sessão de D&D intitulada "${sessionTitle}", crie um resumo conciso (máximo 2 parágrafos) dos eventos principais:\n\n${messages.slice(-20).map(msg => `${msg.sender}: ${msg.text}`).join('\n')}\n\nResumo:`;
 
     try {
-      const result = await this.processMessage(prompt, 'ormund', [], 'Você é um narrador experiente de D&D. Crie resumos concisos e envolventes das sessões.');
+      const result = await this.processMessage(prompt, { name: 'ormund' }, [], 'Você é um narrador experiente de D&D. Crie resumos concisos e envolventes das sessões.');
       return result.response;
     } catch (error) {
       console.error('Erro ao gerar resumo:', error);
@@ -185,7 +186,7 @@ class AIService {
   }
 
   // Respostas mock para quando a IA não estiver disponível
-  getMockResponse(message, character) {
+  getMockResponse(message, characterName) {
     const mockResponses = {
       ormund: {
         default: `*Ormund pondera sobre suas palavras, acariciando a barba*\n\nInteressante perspectiva, jovem aventureiro. "${message}"... Vejo sabedoria em tuas palavras, mas também percebo que há muito ainda a aprender.\n\n*olha para o horizonte*\n\nLembra-te: cada escolha molda o destino, e cada palavra pode ser a diferença entre a glória e a ruína. O que mais desejas saber sobre os mistérios que cercam nossa terra?`,
@@ -200,12 +201,12 @@ class AIService {
       }
     };
 
-    const characterResponses = mockResponses[character] || mockResponses.ormund;
+    const characterResponses = mockResponses[characterName] || mockResponses.ormund;
     
     // Detectar tipo de mensagem para resposta apropriada
     const lowerMessage = message.toLowerCase();
     
-    if (character === 'ormund') {
+    if (characterName === 'ormund') {
       if (lowerMessage.includes('olá') || lowerMessage.includes('oi') || lowerMessage.includes('saudações')) {
         return {
           response: characterResponses.greeting,
@@ -240,7 +241,7 @@ class AIService {
       }
     }
     
-    if (character === 'aurene' && (lowerMessage.includes('cura') || lowerMessage.includes('ferimento'))) {
+    if (characterName === 'aurene' && (lowerMessage.includes('cura') || lowerMessage.includes('ferimento'))) {
       return {
         response: characterResponses.healing,
         model: 'mock',
@@ -274,3 +275,4 @@ class AIService {
 const aiService = new AIService();
 
 export default aiService;
+

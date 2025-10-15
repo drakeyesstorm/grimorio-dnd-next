@@ -277,7 +277,11 @@ export async function DELETE(request) {
     return NextResponse.json({ 
       success: true, 
       message: 'Sessão excluída com sucesso',
-      deleted_session: deletedSession
+      deleted_session: {
+        id: deletedSession.id,
+        name: deletedSession.title,
+        status: deletedSession.status
+      }
     });
     
   } catch (error) {
@@ -288,3 +292,4 @@ export async function DELETE(request) {
     }, { status: 500 });
   }
 }
+
